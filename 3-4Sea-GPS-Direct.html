@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VOICEBOX REMOTE CONTROLER - 3-4 SEA DIRECT</title>
+<style>
+  html,body{
+    margin:0;
+    min-height:100%;
+    background:#000;
+    color:#DAA64A;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC",sans-serif;
+  }
+  .loading{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:24px;
+    box-sizing:border-box;
+    font-weight:800;
+    letter-spacing:1px;
+  }
+</style>
+</head>
+<body>
+<div class="loading">VOICEBOX 3–4 SEA DIRECT<br>LOADING...</div>
+
+<script>
+(async () => {
+  try {
+    /*
+      This page intentionally does NOT use BluetoothDevice.id for access control.
+      It loads the current official 3-4Sea-GPS.html and changes only the
+      Tactical Access verification step before the original page executes.
+    */
+    const sourceUrl = new URL("3-4Sea-GPS.html", location.href);
+    sourceUrl.searchParams.set("_direct_cache", Date.now());
+
+    const response = await fetch(sourceUrl.toString(), { cache: "no-store" });
+    if (!response.ok) throw new Error("Unable to load 3-4Sea-GPS.html");
+
+    let page = await response.text();
+
+    // Give this fallback version a clearly different browser title.
+    page = page.replace(
+      "<title>VOICEBOX REMOTE CONTROLER</title>",
+      "<title>VOICEBOX REMOTE CONTROLER - 3-4 SEA DIRECT</title>"
+    );
+
+    // Do not show the unstable browser-generated Bluetooth ACCESS ID to customers.
+    page = page.replace(
+      "</head>",
+      `<style>
+        .idCopyRow{display:none!important;}
+      </style></head>`
+    );
+
+    // Make the initial status clear.
+    page = page.replace(
+      "TACTICAL ACCESS: NOT CHECKED",
+      "TACTICAL ACCESS: DIRECT MODE"
+    );
+
+    /*
+      Replace ONLY refreshTacticalAccess().
+      All original BLE, GPS, LINE/MIC, gain, display, PANP and button logic remains
+      the same. Existing doConnect() still checks accessAuthorized; this function
+      sets it true after a Bluetooth device has been selected.
+    */
+    const accessBlock =
+      /  async function refreshTacticalAccess\(\)\{[\s\S]*?\n  \}\n\n  function setConnectedUI\(isConn\)\{/;
+
+    const directAccess = `  async function refreshTacticalAccess(){
+    accessAuthorized = true;
+    setAccessStatus("TACTICAL ACCESS: DIRECT MODE", "ok");
+    btnConnect.disabled = (device == null);
+    return true;
+  }
+
+  function setConnectedUI(isConn){`;
+
+    if (!accessBlock.test(page)) {
+      throw new Error("Tactical Access block was not found. Direct page not started.");
+    }
+
+    page = page.replace(accessBlock, directAccess);
+
+    // Write the modified official page only after the access patch is complete.
+    document.open();
+    document.write(page);
+    document.close();
+
+  } catch (error) {
+    console.error(error);
+    document.body.innerHTML =
+      '<div class="loading">VOICEBOX 3–4 SEA DIRECT<br><br>PAGE LOAD FAILED<br><small>Please refresh and try again.</small></div>';
+  }
+})();
+</script>
+</body>
+</html>
